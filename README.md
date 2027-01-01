@@ -1,106 +1,82 @@
-# traffic-light-controller-asic
-Full RTL-to-GDS ASIC Physical Design Flow | Cadence Genus & Innovus | 90nm
-# 🚦 Traffic Light Controller — Full RTL-to-GDS ASIC Flow
+# Traffic Light Controller | RTL-to-GDSII (90 nm)
 
-> Designed and implemented a complete ASIC physical design flow for a Traffic Light Controller FSM using **Cadence Genus** (Synthesis) and **Cadence Innovus** (Place & Route) on a **90nm technology node**.
+A six-state Verilog FSM and academic ASIC physical-design project using Cadence Genus and Innovus. The repository includes source RTL, a self-checking testbench, synthesis constraints, historical synthesis reports, a gate-level netlist and a layout image.
 
----
+## Architecture
 
-## Overview
+The one-hot FSM drives two three-bit signal groups. Each phase has a fixed duration in clock cycles.
 
-This project implements a **Finite State Machine (FSM)-based Traffic Light Controller** that manages North-South and West-East traffic signals across 6 states. The design was taken through the full RTL-to-GDS ASIC flow independently — from Verilog RTL all the way to a DRC/LVS-clean routed layout.
+| State | North-South | West-East | Cycles |
+|---|---|---|---:|
+| S0 | Green | Red | 15 |
+| S1 | Yellow | Red | 2 |
+| S2 | Red | Red | 3 |
+| S3 | Red | Green | 2 |
+| S4 | Red | Yellow | 2 |
+| S5 | Red | Red | 2 |
 
----
+Encoding: green = `001`, yellow = `010`, red = `100`. Active-high asynchronous reset starts S0. Invalid state decoding defaults to all-red, and the next clock recovers through S5. This is an educational controller, not a certified traffic-safety system.
 
-## Design Specifications
+```mermaid
+stateDiagram-v2
+    [*] --> S0
+    S0 --> S1: 15 clocks
+    S1 --> S2: 2 clocks
+    S2 --> S3: 3 clocks
+    S3 --> S4: 2 clocks
+    S4 --> S5: 2 clocks
+    S5 --> S0: 2 clocks
+```
 
-| Parameter | Value |
+## Functional simulation
+
+Install Icarus Verilog (or use your preferred Verilog simulator):
+
+```sh
+make test
+```
+
+The testbench checks two full state sequences, phase lengths, asynchronous reset and absence of simultaneous green indications. The regression must pass before treating the corrected source as validated.
+
+## Historical synthesis results
+
+The checked-in Genus 21.14 reports were generated on 28 March 2026. They are retained as historical evidence, **not reruns of the corrected RTL**.
+
+| Metric | Historical result |
+|---|---:|
+| Technology | 90 nm |
+| Clock target | 1 ns (1 GHz) |
+| Cell count | 60 |
+| Cell area | 535.128 µm² |
+| Critical data-path delay | 616 ps |
+| Reported setup slack | +284 ps |
+| Reported total power estimate | 0.277 mW |
+
+Source: [area](trafficlight_area.rpt), [timing](trafficlight_timing.rpt), [power](trafficlight_power.rpt). The timing report is at the typical operating condition and is a Genus synthesis report, not post-route sign-off. The historical power report also lists latch power; the revised combinational decoder now includes defaults to avoid inferring latches. Re-run synthesis and physical design to determine the revised results.
+
+## Physical design
+
+The original academic flow included synthesis, floorplanning, power planning, placement, CTS, routing and physical verification. The layout image is included below. A post-route timing report and DRC/LVS sign-off reports are not present in this repository, so those results cannot be independently verified here.
+
+![Historical layout](TF_layout.jpg)
+
+## Repository contents
+
+| File | Purpose |
 |---|---|
-| Technology Node | 90nm |
-| Tool (Synthesis) | Cadence Genus 21.14 |
-| Tool (P&R) | Cadence Innovus 21.15 |
-| FSM States | 6 (One-Hot Encoded) |
-| Outputs | LED_NS [2:0], LED_WE [2:0] |
-| Clock Period | 1 ns (1 GHz target) |
-| Total Cell Count | 60 cells |
-| Total Area | 535.128 µm² |
-| Timing Slack (Setup) | +284 ps ✅ |
+| `trafficlight.v` | Revised FSM RTL |
+| `trafficlight_tb.v` | Self-checking regression |
+| `Makefile` | Portable simulation command |
+| `trafficlight_input.sdc` | Original synthesis constraints |
+| `trafficlight_netlist.v` | Historical generated netlist |
+| `trafficlight_*.rpt` | Historical synthesis reports |
+| `genus.cmd*`, `genus.log*` | Original tool commands and logs |
+| `TF_layout.jpg` | Original layout image |
 
----
-
-## FSM State Diagram
-
-| State | LED_NS | LED_WE | Description |
-|---|---|---|---|
-| S0 | 🟢 Green | 🔴 Red | NS Green, WE Red (15 cycles) |
-| S1 | 🟡 Yellow | 🔴 Red | NS Yellow, WE Red (2 cycles) |
-| S2 | 🔴 Red | 🔴 Red | All Red transition (3 cycles) |
-| S3 | 🔴 Red | 🟢 Green | WE Green, NS Red (2 cycles) |
-| S4 | 🔴 Red | 🟡 Yellow | WE Yellow, NS Red (2 cycles) |
-| S5 | 🔴 Red | 🔴 Red | All Red transition (2 cycles) |
-
-LED encoding: `3'b001` = Green, `3'b010` = Yellow, `3'b100` = Red
-
----
-
-## ASIC Flow
-
-### Synthesis (Cadence Genus)
-- Library: 90nm typical.lib
-- Synthesis steps: `syn_generic` → `syn_map` → `syn_opt`
-- Output: Gate-level netlist, output SDC, timing/area/power/gates reports
-
-### Place & Route (Cadence Innovus)
-- Floorplanning, Power Planning (Rings & Stripes)
-- Standard cell placement and routing
-- Clock Tree Synthesis (CTS)
-- Timing closure: Setup slack = **+284 ps** at 1 GHz
-- Zero DRC violations at physical verification
-
----
-
-## Key Results
-
-### Area Report
-| Type | Instances | Area (µm²) | % |
-|---|---|---|---|
-| Sequential | 16 | 338.334 | 63.2% |
-| Logic | 37 | 180.899 | 33.8% |
-| Inverter | 7 | 15.895 | 3.0% |
-| **Total** | **60** | **535.128** | **100%** |
-
-### Timing Report (Critical Path)
-- **Startpoint:** `state_reg[3]/CK`
-- **Endpoint:** `count_reg[2]/D`
-- **Data Path Delay:** 616 ps
-- **Slack:** +284 ps ✅ (Timing MET)
-
----
-
-## Layout
-
-![Traffic Light Controller Layout](TF_layout.jpg)
-
----
-
-## Repository Structure
-
----
-
-## Tools & Technologies
-
-- **HDL:** Verilog
-- **Synthesis:** Cadence Genus 21.14
-- **Physical Design:** Cadence Innovus 21.15
-- **Technology:** 90nm digital standard cell library
-- **Verification:** Functional simulation, DRC/LVS checks
-
----
+The original Cadence flow depends on locally licensed tools and technology libraries not included in this repository. Do not redistribute those libraries. Review report provenance and permissions before sharing additional tool output.
 
 ## Author
 
-**Vasist Vikas Reddy T**
-B.E. Electronics and Communication Engineering
-Chaitanya Bharathi Institute of Technology, Hyderabad
+Vasist Vikas Reddy T. · B.E. Electronics and Communication Engineering · CBIT (expected June 2027)
 
-[![GitHub](https://img.shields.io/badge/GitHub-vasistvikas-black?logo=github)](https://github.com/vasistvikas)
+[LinkedIn](https://www.linkedin.com/in/vasist-vikas-reddy-3b2179303/)
