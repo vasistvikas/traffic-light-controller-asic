@@ -36,7 +36,7 @@ Install Icarus Verilog (or use your preferred Verilog simulator):
 make test
 ```
 
-The testbench checks two full state sequences, phase lengths, asynchronous reset and absence of simultaneous green indications. The regression must pass before treating the corrected source as validated.
+The testbench checks two full state sequences, phase lengths, asynchronous reset and absence of simultaneous green indications. The first corrected-RTL regression passed on 1 January 2027 in [GitHub Actions](https://github.com/vasistvikas/traffic-light-controller-asic/actions/runs/53112980351). This verifies behavioral simulation only, not revised synthesis or physical design.
 
 ## Historical synthesis results
 
